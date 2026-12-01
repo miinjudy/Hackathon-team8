@@ -135,7 +135,7 @@ Invoke-RestMethod http://127.0.0.1:8000/api/rest-spots | ConvertTo-Json -Depth 8
 
 ## 테스트와 기술 검증 · Testing & Validation
 
-서비스 코드 기준은 **main `7d934a6`**입니다. 브라우저 결과는 최종 UI에 맞춘 `tests/browser_p5.cjs`의 기대값 갱신 후 기록이며, 서비스 코드는 변경하지 않았습니다.
+서비스 코드 검증 기준 커밋은 `main` 브랜치의 `7d934a6`입니다. 브라우저 결과는 최종 UI에 맞춘 `tests/browser_p5.cjs`의 기대값 갱신 후 기록이며, 서비스 코드는 변경하지 않았습니다.
 
 ### 검증 환경 · Environment
 

@@ -28,7 +28,7 @@
 
 최종 발표에서도 정문 → 기숙사 경로와 보행자 경사 그림을 시연했습니다. 스크린샷의 경사 수치는 확인된 구간의 DEM 추정값입니다.
 
-지도·경로의 OSM 데이터 출처는 © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright)이며, OSM 기반 보행 데이터베이스와 파생 경사 인덱스는 [ODbL 1.0](https://opendatacommons.org/licenses/odbl/1-0/)에 따라 제공합니다. 전체 JSON의 고정 버전 다운로드는 [데이터 고지](backend/DATA_NOTICE.md)에 안내했습니다. 지도 화면의 출처와 갤러리 공통 고지를 유지하며, 기존 이미지 6장은 그대로 사용합니다. DEM·시설 관찰 정보의 확인 범위는 [데이터 출처 문서](docs/DATA_SOURCES.md)에서 구분합니다.
+지도·경로의 OSM 데이터 출처는 © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright)이며, OSM 기반 보행 데이터베이스와 파생 경사 인덱스는 [ODbL 1.0](https://opendatacommons.org/licenses/odbl/1-0/)에 따라 제공합니다. 전체 JSON의 고정 버전 다운로드는 [데이터 고지](backend/DATA_NOTICE.md)에 안내했습니다. DEM과 시설 관찰 정보의 출처·이용 조건은 [데이터 출처 문서](docs/DATA_SOURCES.md)에 정리했습니다.
 
 ## Overview | 프로젝트 개요
 
@@ -108,7 +108,7 @@ Git/GitHub의 기능 브랜치와 PR을 활용하고 화면·API 계약을 함�
 
 ## Testing & Validation | 검증
 
-서비스 기준은 **main `7d934a6`**입니다. 브라우저 검사는 최종 UI에 맞게 기대값을 갱신한 뒤 실행했습니다.
+서비스 검증 기준 커밋은 `main` 브랜치의 `7d934a6`입니다. 브라우저 검사는 최종 UI에 맞게 기대값을 갱신한 뒤 실행했습니다.
 
 | 검증 | 결과 |
 |---|---|
@@ -158,8 +158,8 @@ python -m venv backend/.venv
 
 팀원 코드 공개 동의를 확보했고 SVG·아이콘·보행자 그림은 팀 자체 제작으로 확인했습니다. Leaflet 1.9.4는 BSD 2-Clause 조건을 따릅니다. 공식 DEM 상품은 IMG·무료·이용허락범위 제한 없음으로 안내하며, 담당자의 **2025년 성동 37705** 선택 확인과 공식 페이지에서 독립 확인한 일반 조건은 구분합니다.
 
-꽃동네어린이공원의 대표 좌표는 OSM GeoJSON·Shapely `representative_point()`에서, 벤치 2개·그네 2개 기록은 네이버지도 거리뷰의 육안 관찰·수동 입력에서 왔습니다. 거리뷰 원본 이미지의 삽입이나 네이버 정보의 자동·대량 수집이 아니며, 명시적 재이용 허락을 확인한 것은 아닙니다. 기존 쉼터 데이터와 기능은 유지합니다.
+꽃동네어린이공원의 대표 좌표는 OSM GeoJSON·Shapely `representative_point()`에서, 벤치 2개·그네 2개 기록은 네이버지도 거리뷰의 육안 관찰·수동 입력에서 왔습니다. 거리뷰 원본 이미지의 삽입이나 네이버 정보의 자동·대량 수집이 아니며, 명시적 재이용 허락을 확인한 것은 아닙니다.
 
-`nodes.json`·`edges.json`과 화면용 경사 인덱스의 전체 파일은 고정 커밋으로 무료 제공하며 익명 다운로드와 버전 일치를 확인했습니다. 취득·관찰 기록의 추가 보완과 실제 공개 중단 사유를 구분하며, 현재 확인 범위에서 저장소 전체의 비공개 전환이나 서비스 중단을 요구할 구체적인 근거는 발견하지 못했습니다.
+`nodes.json`·`edges.json`과 화면용 경사 인덱스의 전체 JSON은 고정 버전으로 무료 다운로드할 수 있습니다.
 
-공식 출처·공개 유지 판단·남은 보완 사항은 [docs/DATA_SOURCES.md](docs/DATA_SOURCES.md), 데이터별 출처와 라이선스 고지는 [backend/DATA_NOTICE.md](backend/DATA_NOTICE.md)에 정리했습니다. 확인하지 않은 권리를 허가 완료로 표시하지 않으며, 저장소 전체에 단일 라이선스를 부여하지 않았습니다.
+상세 출처와 이용 조건은 [docs/DATA_SOURCES.md](docs/DATA_SOURCES.md), 데이터별 라이선스 고지와 다운로드 주소는 [backend/DATA_NOTICE.md](backend/DATA_NOTICE.md)를 참고하세요.
