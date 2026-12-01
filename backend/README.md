@@ -1,182 +1,225 @@
-# 나란히 백엔드 실행 안내
+# 나란히 백엔드 · Backend API
 
-모든 명령은 VS Code의 PowerShell에서 **저장소 루트 `Hackathon-team8`**를 작업 폴더로 두고 실행합니다. 가상환경의 Python을 직접 호출하므로 활성화 명령이나 PowerShell 실행 정책 변경은 필요하지 않습니다.
+FastAPI가 경로 추천·이동 상태 분석·휴식 공간 후보 API와 HTML·정적 파일을 같은 출처에서 제공합니다. 프로젝트 소개, 팀 역할과 협업, Demo는 [루트 README](../README.md)를 참고하세요.
 
-## 실행 환경 준비
+## 실행 · Run
 
-`backend/.venv`가 이미 있으면 가상환경 생성은 건너뛰고 의존성 설치부터 진행합니다. 다음 경로는 현재 PC에서 확인한 Python 3.12 실행 파일입니다. 다른 PC에서는 사용 가능한 Python 경로로 바꿉니다.
+모든 명령은 **저장소 루트**의 Windows PowerShell에서 실행합니다. Python 3.12가 PATH에 준비되어 있어야 합니다. 실제 검증 환경은 Python **3.12.14**이며, 다른 Python 버전 전체를 검증한 것은 아닙니다.
 
 ```powershell
-$naranhiPython = 'C:\Users\kmj00\.cache\codex-runtimes\codex-primary-runtime\dependencies\python\python.exe'
-& $naranhiPython --version
-& $naranhiPython -m venv .\backend\.venv
-
-.\backend\.venv\Scripts\python.exe -m pip install -r .\backend\requirements.txt
+python --version
+python -m venv backend/.venv
+.\backend\.venv\Scripts\python.exe -m pip install --index-url https://pypi.org/simple -r backend/requirements.txt
 .\backend\.venv\Scripts\python.exe -m pip check
+.\backend\.venv\Scripts\python.exe -B -m uvicorn main:app --app-dir backend --host 127.0.0.1 --port 8000
 ```
 
-예상 결과는 Python 버전, 패키지 설치 완료 메시지, `No broken requirements found.`입니다. 가상환경 생성은 정상 완료 시 별도 메시지가 없을 수 있습니다. Python 실행 파일을 찾지 못하면 경로를 먼저 확인하고 시스템 설치나 PATH 변경을 임의로 진행하지 않습니다.
+이미 `backend/.venv`가 있으면 가상환경 생성은 생략합니다. 활성화나 PowerShell 실행 정책 변경은 필요하지 않습니다. 서버는 로컬 `127.0.0.1`에만 바인딩하며, 종료할 때는 서버 터미널에서 `Ctrl+C`를 누릅니다. 포트가 사용 중이면 기존 프로세스를 확인하고 다른 로컬 포트를 선택하세요.
 
-## 서버 시작과 확인
+- 웹: <http://127.0.0.1:8000/>
+- Swagger UI: <http://127.0.0.1:8000/docs>
+- OpenAPI: <http://127.0.0.1:8000/openapi.json>
+
+검증 당시 설치 버전은 아래 [검증 환경](#검증-환경--environment)에 기록했습니다. `requirements.txt`는 버전 범위를 사용하므로 이후 설치 결과는 달라질 수 있습니다.
+
+앱 실행 의존성은 FastAPI·Uvicorn·Pydantic·NetworkX입니다. OSMnx·Rasterio·PyProj·Shapely는 팀의 별도 데이터 수집·전처리 기술이며 현재 앱 실행 의존성이 아닙니다. Node.js는 Python 서버 실행에 필요하지 않습니다.
+
+## API 목록 · Endpoints
+
+| Method | Path | 기능 |
+|---|---|---|
+| GET | `/health` | 서버 생존 응답 |
+| POST | `/api/routes` | 이동 조건을 반영한 보행 경로 1~3개 추천 |
+| POST | `/api/conditions/parse` | 문장을 규칙 기반 이동 상태로 해석 |
+| GET | `/api/rest-spots` | 정적 휴식 공간 후보 4곳 제공 |
+
+`/`는 `/home.html`로 307 이동합니다. 서버는 `profile`, `home`, `result`, `route`, `check`의 HTML과 `/static` 자원을 제공합니다. `/health`의 200 응답만으로 그래프 데이터·지도·모든 기능의 정상 동작을 판정할 수는 없습니다.
+
+두 번째 PowerShell 터미널에서 서버를 확인할 수 있습니다.
 
 ```powershell
-.\backend\.venv\Scripts\python.exe -m uvicorn main:app --app-dir backend --host 127.0.0.1 --port 8000
-```
-
-정상 기동 시 `Application startup complete`와 `http://127.0.0.1:8000`이 표시됩니다. 이 터미널을 유지하고 두 번째 PowerShell 터미널에서 확인합니다.
-
-```powershell
-Invoke-RestMethod http://127.0.0.1:8000/health | ConvertTo-Json -Compress
+Invoke-RestMethod http://127.0.0.1:8000/health
 (Invoke-WebRequest http://127.0.0.1:8000/docs -UseBasicParsing).StatusCode
 ```
 
-예상 결과는 `{"status":"ok"}`와 `200`입니다. 브라우저에서 <http://127.0.0.1:8000/docs>를 열면 Swagger UI를 사용할 수 있습니다. 서버를 종료할 때는 서버 터미널에서 `Ctrl+C`를 누릅니다. 8000 포트가 사용 중이면 먼저 해당 서버를 확인합니다.
-
-## 경로 요청
-
-`POST /api/routes`는 JSON 요청을 검증한 뒤 A의 `recommend_routes()`를 호출합니다. A의 Python 파일, `nodes.json`, `edges.json`은 현재처럼 같은 `backend/` 폴더에 둡니다.
-
-덕성여대 정문 → 효문중·고 출입구의 요청 예시입니다. 실제 경로 수와 수치는 서버가 계산한 응답을 사용합니다.
+### 경로 추천 · `POST /api/routes`
 
 ```powershell
-$requestBody = @{
+$routeBody = @{
     start = @{ lat = 37.6517; lng = 127.0149 }
     end = @{ lat = 37.6526; lng = 127.0174 }
     profile = @{ stairs = 'avoid' }
+    today = @{ suitcase = $true }
 } | ConvertTo-Json -Depth 6
 
-Invoke-RestMethod -Method Post -Uri http://127.0.0.1:8000/api/routes -ContentType 'application/json' -Body $requestBody
+Invoke-RestMethod -Method Post -Uri http://127.0.0.1:8000/api/routes `
+    -ContentType 'application/json' -Body $routeBody |
+    ConvertTo-Json -Depth 8
 ```
-
-Swagger에서는 `POST /api/routes`의 **Try it out**에 같은 요청을 입력하고 **Execute**로 확인할 수 있습니다.
 
 | 요청 필드 | 계약 |
 |---|---|
-| `start`, `end` | 필수 객체. 각각 숫자 `lat`, `lng` 필요. 위도 −90~90, 경도 −180~180 |
-| `profile.stairs` | 필수. `allowed`, `avoid`, `blocked` 중 하나 |
-| `profile.detourAllowed`, `gentleSlope`, `comfortFirst` | 선택 Boolean. 기본값 `false` |
-| `profile.crosswalks` | 선택. `allowed`, `avoid` 중 하나. 기본값 `allowed` |
-| `today` | 선택 객체 또는 `null`. 각 상태의 기본값은 `false` |
+| `start`, `end` | 필수. 숫자 `lat`·`lng`를 가진 WGS84 좌표 객체 |
+| `profile.stairs` | 필수. `allowed`, `avoid`, `blocked` |
+| `profile.detourAllowed`, `gentleSlope`, `comfortFirst` | 선택 Boolean, 기본 `false` |
+| `profile.crosswalks` | 선택. `allowed` 또는 `avoid`, 기본 `allowed` |
+| `today` | 선택 객체 또는 `null`. 생략된 상태는 `false` |
 | `today`의 상태 | `suitcase`, `tired`, `stroller`, `injuredLeg`, `avoidStairs`, `allowDetour` |
-| `clientId` | 선택 문자열 또는 `null`. 서버에 사용자 프로필이나 이력을 저장하지 않음 |
+| `clientId` | 선택 문자열 또는 `null`. 사용자 프로필·이력을 서버 DB에 저장하지 않음 |
 
-정의되지 않은 요청 필드는 객체의 어느 단계에서든 422 오류로 거부합니다. `today.umbrella`는 지원하지 않습니다. Boolean에는 JSON의 `true`·`false`를 사용하며 문자열 `"true"`나 숫자 `1`로 대신하지 않습니다. 좌표에는 장소명이 아닌 숫자를 전달해야 합니다. 장소명과 시연용 좌표를 연결하는 작업은 프론트 연동 단계에서 준비합니다.
+위도는 −90~90, 경도는 −180~180 범위입니다. 알 수 없는 필드, 비정상 숫자, 문자열·숫자를 Boolean으로 전달한 요청은 거부합니다. 프론트 프로필 UI의 계단 선택은 `allowed/avoid`이며, API의 `blocked`와 제공 범위가 다릅니다.
 
-## 응답과 데이터 해석
+성공 응답은 `requestId`, `routes`, `sameRoute`, `warnings`를 포함합니다.
 
-- 최상위 응답은 `requestId`, `routes`, `sameRoute`, `warnings`를 포함합니다.
-- `routes`는 실제로 계산한 서로 다른 경로 1~3개입니다. 없는 두 번째 경로를 만들지 않습니다. 각 경로에는 `id`, `label`, `distanceM`, `ascentM`, `maxSlopePercent`, `gradeCoveragePercent`, `stairsCount`, `crosswalkCount`, `coordinates`, `reason`, `warnings`가 있습니다.
-- `sameRoute`는 맞춤 경로와 최단 경로가 같은지를 나타냅니다. `true`여도 실제 대안이 추가되어 여러 경로가 반환될 수 있습니다. 카드 역할은 순서로 추정하지 않고 `id`와 `label`을 사용합니다.
-- `gradeCoveragePercent`는 경사 정보가 확인 가능한 구간의 **거리 합 ÷ 전체 경로 거리 × 100**이며 범위는 0~100입니다. 확보율 0%는 평지라는 뜻이 아닙니다.
-- `ascentM`, `maxSlopePercent`, `crosswalkCount`는 필드가 존재하면서 값이 `null`일 수 있습니다. 프론트는 이를 0으로 바꾸지 않고 “정보 미확인”으로 표시합니다.
-- `coordinates`의 각 좌표는 `[lng, lat]` 순서입니다. 지도 SDK가 다른 순서를 요구하면 프론트에서 변환합니다.
-- `durationMin`과 같은 소요시간은 현재 A가 제공하지 않습니다. 시간이나 미확인 지표를 임의로 계산한 값처럼 표시하지 않습니다.
-- 경로별 `warnings`와 최상위 `warnings`를 모두 사용자에게 안내합니다. `stairsCount: 0`은 **확인된 계단이 0개**라는 뜻이며 무장애 경로를 보장하지 않습니다.
+| 경로 필드 | 해석 |
+|---|---|
+| `id`, `label` | 반환된 경로 식별자·이름. 화면 역할을 배열 순서만으로 추정하지 않음 |
+| `distanceM` | 보행 네트워크 구간 길이 합(m) |
+| `ascentM`, `maxSlopePercent`, `crosswalkCount` | 필드는 존재하며 미확인 시 `null` |
+| `gradeCoveragePercent` | 경사 정보가 확인 가능한 구간의 거리 비율(0~100%). 경사율과 다름 |
+| `stairsCount` | 확인된 계단 **구간 수** |
+| `coordinates` | `[lng, lat]` 순서의 좌표 목록 |
+| `reason`, `warnings` | 추천 이유·경로별 주의사항. 최상위 경고와 함께 표시 |
 
-현재 데이터는 노드 1,030개, 방향별 간선 2,956개입니다. 경사 정보는 80개 간선에만 있으며 90m DEM에 기반한 참고용 추정치입니다. 실제 횡단 횟수와 보도 단차는 미확인입니다. `crosswalks: "avoid"`는 OSM에 횡단 태그가 있는 구간을 회피하는 선호이며 실제 횡단 횟수 감소나 보행 단절 회피를 보장하지 않습니다.
+`sameRoute`는 맞춤 경로와 거리 기준 경로의 간선 목록이 같은지 나타냅니다. `true`여도 다른 대안 경로가 함께 반환될 수 있습니다. 현재 API는 소요시간을 제공하지 않습니다.
 
-`today.stroller: true` 또는 `profile.stairs: "blocked"`이면 확인된 계단을 최단·맞춤 탐색에서 제외합니다. `detourAllowed: false`는 우회를 완전히 금지하는 뜻이 아닙니다. `comfortFirst`가 `detourAllowed`를 자동으로 켜지 않으며 두 값을 함께 설정할지는 프론트 UI 합의에 따릅니다.
+입력 위치는 최근접 보행 노드에 연결하며 허용 거리는 250m입니다. 입력 지점과 해당 노드 사이의 실제 접근 동선은 별도 검증 대상이고, 그 직선거리를 경로 거리에 임의로 더하지 않습니다. `stairs:"blocked"` 또는 유모차 상태이면 확인된 계단을 탐색에서 제외합니다. `detourAllowed:false`는 모든 우회를 금지한다는 뜻이 아닙니다.
 
-## 오류 응답
+### 이동 상태 분석 · `POST /api/conditions/parse`
 
-오류는 성공 응답과 구분되는 HTTP 상태 및 다음 JSON 구조로 전달합니다. 내부 검증 상세, 위치 목록, 스택 추적은 응답에 포함하지 않습니다.
+```powershell
+$conditionBody = @{ text = '캐리어가 있고 다리가 아파요. 조금 돌아가도 괜찮아요.' } |
+    ConvertTo-Json
+
+Invoke-RestMethod -Method Post -Uri http://127.0.0.1:8000/api/conditions/parse `
+    -ContentType 'application/json; charset=utf-8' `
+    -Body ([System.Text.Encoding]::UTF8.GetBytes($conditionBody)) |
+    ConvertTo-Json -Depth 6
+```
+
+- 공백 문자를 제외한 1~500자 문장을 정규식·문맥 규칙으로 해석합니다. LLM을 호출하지 않습니다.
+- 응답은 부분 객체 `today`, `recognizedTerms`, `warnings`, `requiresConfirmation:true`, `parserMethod:"rules"`입니다.
+- 명시적 부정은 해당 상태의 `false`로 반환합니다. 미인식·모호·상충 상태는 해당 키를 생략하고 경고합니다. 이는 경로 지표의 `null`이나 경로 요청에서 미지정 상태에 적용하는 `false` 기본값과 다릅니다.
+- 원문을 저장하지 않으며, 인식하지 못한 문장은 `today:{}`와 경고를 담은 200 응답일 수 있습니다.
+- 프론트는 결과를 확인·수정받은 뒤 승인한 상태만 경로 API에 전달합니다. 사용자 확인은 브라우저 UI 흐름이며, 경로 API가 별도 승인 증명을 검증하거나 승인을 강제하지는 않습니다. 분석 API 자체는 경로를 계산하거나 프로필을 변경하지 않습니다.
+
+### 휴식 공간 후보 · `GET /api/rest-spots`
+
+```powershell
+Invoke-RestMethod http://127.0.0.1:8000/api/rest-spots | ConvertTo-Json -Depth 8
+```
+
+`backend/data/manual_rest_spots.json`을 매 요청 읽고 검증하여 `restSpots`, `dataSource`, `warnings`를 반환합니다. 실행 시 외부 시설 검색 API를 호출하지 않습니다.
+
+후보에는 이름·대표 좌표·시설 종류·확인 방식·벤치 수·설명이 포함됩니다. 현재 네 후보의 `accessibilityVerified`는 모두 `false`이며, 이는 접근 불가가 아닌 **접근성 미검증**입니다. `benchCount:null`도 벤치 부재를 뜻하지 않습니다. 설명 속 거리는 특정 시연 경로 기준의 직선거리로, 현재 경로의 보행 접근거리·우회거리로 사용할 수 없습니다.
+
+## 오류 계약 · Errors
+
+오류 응답은 다음 형태이며 내부 예외 상세를 그대로 반환하지 않습니다.
 
 ```json
-{"error":{"code":"VALIDATION_ERROR","message":"출발지와 이동 조건을 확인해 주세요."}}
+{"error":{"code":"VALIDATION_ERROR","message":"출발지·도착지와 이동 조건을 확인해 주세요."}}
 ```
 
-| HTTP | `error.code` | 의미 |
+| HTTP | Code | 의미 |
 |---|---|---|
-| 422 | `VALIDATION_ERROR` | 필수값·자료형·좌표 오류, 미지원 필드 또는 같은 보행 노드에 연결된 출발·도착 |
-| 404 | `NO_ROUTE` | 조건에 맞는 경로가 없음 |
-| 503 | `DATA_UNAVAILABLE` | 보행 데이터 사용 불가 또는 지원 구역 밖의 좌표 |
-| 500 | `INTERNAL_ERROR` | 예상하지 못한 서버 내부 오류 |
+| 422 | `VALIDATION_ERROR` | 경로 입력 검증 실패 또는 동일 보행 노드에 연결된 출발·도착 |
+| 404 | `NO_ROUTE` | 조건에 맞는 경로 없음 |
+| 503 | `DATA_UNAVAILABLE` | 보행 데이터·후보 자료 사용 불가 또는 지원 구역 밖 |
+| 500 | `INTERNAL_ERROR` | 일반 내부 처리 오류 |
+| 422 | `INVALID_TEXT` | 상태 분석 텍스트·요청 형식 오류 |
+| 500 | `PARSER_FAILED` | 상태 분석 내부 오류 |
+| 404 / 405 | `NOT_FOUND` / `METHOD_NOT_ALLOWED` | 없는 경로·지원하지 않는 요청 방식 |
 
-경사 정보 일부가 미확인이라는 이유만으로 경로 계산을 실패시키지 않습니다. 계산 가능한 경로는 200 응답에 `null`과 경고를 포함합니다.
+경사 정보가 일부 미확인이라는 이유만으로 경로 계산을 실패시키지는 않습니다. 계산 가능한 경우 200 응답의 `null`과 경고로 한계를 전달합니다.
 
-## 테스트
+## 테스트와 기술 검증 · Testing & Validation
 
-서버를 별도로 켜지 않아도 지정한 테스트가 임시 포트의 서버로 HTTP 요청을 확인합니다.
+서비스 코드 기준은 **main `7d934a6`**입니다. 브라우저 결과는 최종 UI에 맞춘 `tests/browser_p5.cjs`의 기대값 갱신 후 기록이며, 서비스 코드는 변경하지 않았습니다.
 
-```powershell
-.\backend\.venv\Scripts\python.exe -B -m unittest discover -s backend/tests -v
-```
+### 검증 환경 · Environment
 
-테스트는 `docs/example_input.json`, `docs/example_output.json`과 실제 A 함수의 결과를 비교합니다. `requestId`는 매 호출마다 생성되므로 비교에서 제외합니다. 테스트 성공 시 마지막에 `OK`가 표시됩니다.
-
-기존 `backend/test_route_service_v02.py`를 직접 실행하면 예시 JSON을 생성하거나 덮어씁니다. 위의 지정 테스트 명령을 사용하고 기존 예시 파일은 테스트 출력으로 덮어쓰지 않습니다.
-
-선택 이력 저장 API는 아직 포함하지 않습니다. P5 통합 worktree에서는 같은 FastAPI 서버가 프론트도 제공하며 별도 CORS나 Flask 서버가 필요하지 않습니다. 프로필은 프론트 localStorage가 저장하며 서버 DB는 사용하지 않습니다. 통합 실행법은 루트 README를 참고합니다.
-
-## 오늘 상태 분석: P4
-
-`POST /api/conditions/parse`는 `{ "text": "..." }` 요청을 받아 규칙으로 상태를 분석합니다. LLM을 호출하지 않습니다. 텍스트는 공백·탭·줄바꿈 등 공백 문자를 모두 제외한 길이가 1~500자여야 합니다. 빈 값, 공백만 있는 값, 초과 길이, 문자열이 아닌 값, 잘못된 JSON과 정의되지 않은 요청 필드는 `422 INVALID_TEXT`로 거부합니다.
-
-```powershell
-$conditionBody = @{ text = '캐리어가 있어요. 계단은 피하고 싶어요.' } | ConvertTo-Json
-Invoke-RestMethod -Method Post -Uri http://127.0.0.1:8000/api/conditions/parse -ContentType 'application/json; charset=utf-8' -Body ([System.Text.Encoding]::UTF8.GetBytes($conditionBody)) | ConvertTo-Json -Depth 6
-```
-
-응답은 `today`, `recognizedTerms`, `warnings`, `requiresConfirmation: true`, `parserMethod: "rules"`를 포함합니다. 위 문장은 `today.suitcase: true`, `today.avoidStairs: true`를 인식합니다. `today`는 인식한 키만 포함하는 부분 객체입니다. 미인식 상태를 전부 false로 채우지 않습니다.
-
-- 허용 상태는 `suitcase`, `stroller`, `injuredLeg`, `tired`, `avoidStairs`, `allowDetour` 여섯 개입니다. 우산 필드는 지원하지 않습니다.
-- 캐리어·여행가방, 유모차, 다리 부상·통증·목발, 피곤함, 계단 회피, 우회 허용 표현을 인식합니다. 한 문장의 여러 조건을 결합할 수 있습니다.
-- “캐리어 없어요”, “유모차를 안 끌어요”, “다리 안 다쳤어요”, “계단 피할 필요 없어요” 같은 명시적 부정은 해당 상태의 `false`로 반환합니다.
-- 인식하지 못하면 `today: {}`와 경고를 담은 200 응답을 반환합니다. 모호하거나 같은 항목의 긍정·부정이 상충하면 그 키를 생략하고 수동 확인 경고를 반환합니다.
-- `recognizedTerms`에는 짧은 인식 키워드만 담습니다. 원문을 저장·로그에 기록하거나 전체 문장을 응답에 복사하지 않습니다. 예상하지 못한 분석 오류는 원문·내부 상세 없이 `500 PARSER_FAILED`로 반환합니다.
-- 프론트는 항상 확인 화면을 거친 뒤 사용자가 승인한 `today`만 `/api/routes`에 전달해야 합니다. 이 API는 프로필을 수정하거나 경로를 계산하지 않습니다. `avoidStairs: false`도 기존 `profile.stairs: "blocked"`를 해제하지 않습니다.
-
-규칙 기반 분석은 모든 한국어 표현을 이해하지 못합니다. 부정 범위가 복잡하거나 조건이 모호하면 반환된 경고를 보고 직접 상태를 확인해야 합니다.
-
-기존 경로 API 회귀 테스트와 새 파서·HTTP 테스트는 같은 명령으로 실행합니다. 별도 테스트 패키지는 필요하지 않습니다.
-
-```powershell
-.\backend\.venv\Scripts\python.exe -B -m unittest discover -s backend/tests -v
-```
-
-새 API를 추가한 뒤 기존 서버를 사용 중이었다면 `Ctrl+C`로 종료하고 서버 시작 명령으로 다시 실행합니다.
-
-### P9-A: 휴식 공간 후보 API
-
-동일한 FastAPI 서버에 `GET /api/rest-spots`를 추가했습니다. 프론트는 동일 출처의 `/api/rest-spots`로 GET 요청하면 됩니다. P9-A에는 화면·마커 변경이나 경로 계산 반영이 없습니다.
-
-`backend/data/manual_rest_spots.json`은 A가 제공한 원본 파일을 내용 변경 없이 보관한 정적 시연 데이터입니다. 실행 시 Overpass나 다른 외부 API를 호출하지 않습니다. 원본 후보 4곳의 순서를 유지하며, 매 요청마다 모듈 파일 기준 경로로 읽고 검증합니다. 현재 작업 디렉터리에 의존하지 않고, 잘못된 항목을 빼고 성공 응답을 만들지도 않습니다.
-
-응답 최상위 필드는 `restSpots`(후보 4곳), `dataSource`(`manual_rest_spots.json`), `warnings`(공통 안내)입니다.
-
-| 응답 필드 | 원본과 의미 |
+| 구분 | 실제 검증 버전 |
 |---|---|
-| `id` | 원본 이름에서 UUID5로 생성한 식별자. 목록 순서가 바뀌어도 유지되며 이름을 변경하면 달라짐 |
-| `name`, `lat`, `lng`, `type`, `note` | 원본 이름·대표 좌표·시설 종류·설명 그대로 |
-| `verificationMethod` | `verification`: `field_observation`은 직접 관찰, `map_visual`은 지도·거리뷰 확인. 실제 확인 시점과 범위는 `note` 참고 |
-| `accessibilityVerified` | `accessibility_verified` 그대로. 현재 4곳 모두 false이며, 접근 가능 여부 미검증을 뜻함 |
-| `benchCount` | `bench_count` 그대로. 현재 꽃동네어린이공원 2, 나머지 null. null은 벤치 부재가 아닌 개수 미확인 |
-| `restFeatures` | `rest_features` 그대로. 벤치·의자 등 기록된 시설 특성 |
-| `address`, `osmName` | 원본 `address`, `osm_name`. 원본에 없으면 null |
-| `streetviewLat`, `streetviewLng` | 원본 거리뷰 확인 지점. 후보 대표 좌표와 구분하며, 원본에 없으면 null |
+| OS / Python | Windows 11 / Python 3.12.14 |
+| API / 서버 | FastAPI 0.165.0 / Uvicorn 0.54.0 |
+| 검증 / 경로 탐색 | Pydantic 2.14.4 / NetworkX 3.7 |
+| JavaScript | Node.js v24.22.1 |
+| 브라우저 자동화 | Playwright 1.62.1 / Chrome 158.0.8127.37 |
 
-꽃동네어린이공원의 원본 OSM 이름은 꽃동네놀이터입니다. 2026년 2월 거리뷰에 보이는 벤치 2개를 현재 상태로 보장하지 않습니다. 대학 안의 후보는 외부인 이용 가능 여부도 미확인입니다.
+### 정규 테스트 · Test Suites
 
-`note` 속 130.9m 등은 A가 특정 시연 경로와 시설 경계 또는 대표 지점 사이에서 계산한 직선거리입니다. 모든 경로에 적용하거나 현재 경로의 보행 접근거리·우회거리로 표시하면 안 됩니다. API는 거리 지표를 새로 계산하거나 일반화한 거리 필드를 반환하지 않습니다. 공원·놀이터가 모두 벤치를 갖고 있다고 가정하지 않으며, 후보를 이용 가능·무장애 공간으로 보장하지 않습니다.
-
-파일 누락·읽기 실패·잘못된 JSON·형식 오류·중복 후보는 `503 DATA_UNAVAILABLE`로 반환합니다. 형식은 기존 `{"error":{"code":"DATA_UNAVAILABLE","message":"..."}}`이며, 내부 경로나 검증 상세를 노출하지 않습니다. 쉼터 자료가 실패해도 기존 health·경로·상태 분석 API의 동작은 유지됩니다. 기존 API 계약은 그대로이며, OpenAPI의 허용 경로 목록에 새 GET만 추가했습니다.
-
-저장소 루트(통합 worktree)에서 실행합니다. 아래 Python 경로는 현재 PC의 기존 가상환경 기준입니다.
+서버를 별도로 켜지 않고 저장소 루트에서 실행합니다. 테스트가 loopback 임시 포트의 서버를 시작·종료합니다.
 
 ```powershell
-$naranhiPython = (Resolve-Path '..\..\backend\.venv\Scripts\python.exe').Path
-& $naranhiPython -B -m uvicorn main:app --app-dir backend --host 127.0.0.1 --port 8000
+.\backend\.venv\Scripts\python.exe -B -m unittest discover -s backend/tests -v
 ```
 
-예상 결과는 Uvicorn 시작 안내입니다. 별도 PowerShell 터미널에서 요청하면 후보 4곳과 안내가 출력됩니다.
+`main 7d934a6` 기준으로 정규 unittest **65/65 통과**를 확인했습니다(실패·오류·건너뜀 0). 검증 대상은 API 계약·오류 응답, 상태 파서, 휴식 후보 데이터 검증, HTML·정적 서빙 및 실제 경로 응답입니다. 예제 비교는 [`docs/example_input.json`](../docs/example_input.json)·[`docs/example_output.json`](../docs/example_output.json)을 읽습니다.
+
+`backend/test_route_service_v02.py`는 별도 수동 스크립트입니다. 직접 실행하면 **`backend/example_input.json`, `backend/example_output.json`을 생성하거나 덮어쓸 수 있으므로** 위 정규 테스트 명령과 구분하세요.
+
+JavaScript 테스트는 기존 Node.js 환경에서 다음 명령으로 실행했습니다. 별도 서버는 필요하지 않습니다.
 
 ```powershell
-Invoke-RestMethod -Method Get -Uri 'http://127.0.0.1:8000/api/rest-spots' |
-    ConvertTo-Json -Depth 8
-
-& $naranhiPython -B -m unittest discover -s backend/tests -v
+node --test tests/route_explanations.test.cjs
+node --test tests/slope_comparison.test.cjs
 ```
 
-두 번째 터미널에서는 `$naranhiPython` 변수를 같은 명령으로 먼저 설정합니다. 테스트는 임시 HTTP 서버와 임시 파일로 실패를 재현하며, 실제 데이터와 A의 예시 JSON을 수정하지 않습니다.
+| 검증 | 결과 | 범위 |
+|---|---|---|
+| Python unittest | 65/65 통과 | API 계약·오류 응답·파서·후보 데이터·웹 자원·경로 |
+| JavaScript 경로 비교 설명 | 54/54 통과 | 경로 차이·추천 이유·데이터 한계 안내 |
+| JavaScript 경사 비교 | 5/5 통과 | 경사 비교 모델·미확인 값 처리 |
+| Playwright 기존 검사 | 18/18 통과 | 프로필·조건 확인·실제 API·지도·오류·모바일 가독성 |
+| 별도 API·HTML·정적 리소스 검사 | 이전 단계 42/42 통과 | 임시 검증 스크립트 결과. 정규 테스트 수에 합산하지 않음 |
 
-P9-B에서는 이 API를 호출해 후보 ID별 Leaflet 마커·팝업을 연결하고 `note`·`warnings`·미확인 상태를 표시하면 됩니다. 벤치 개수가 확인되지 않았을 때 0으로 바꾸거나 접근성을 보장하는 마커를 쓰면 안 됩니다. 경로 점수 반영, 보행 접근 경로·우회거리, 실시간 시설 상태는 이번 API에 포함되지 않습니다.
+브라우저 검사는 기존 Playwright·Chrome이 준비된 환경에서 로컬 FastAPI 서버를 대상으로 실행했습니다. `tests/browser_p5.cjs`는 `NARANHI_TEST_URL`로 서버 주소, `NARANHI_TEST_ARTIFACTS`로 산출물 경로를 받습니다. 기본 주소는 `http://127.0.0.1:8001`이고 기본 산출물 경로는 Git 제외 대상인 `.p5-artifacts/p8-readability`입니다. 별도 모듈·Chrome 경로가 필요한 환경에서는 `NARANHI_PLAYWRIGHT_MODULE`, `NARANHI_CHROME_PATH` 설정도 필요합니다. Python 의존성 설치만으로 브라우저 테스트 환경이 준비되지는 않습니다.
+
+앞의 실행 명령으로 8000번 포트에 서버를 켠 뒤, 별도 PowerShell 터미널에서 실행하는 예입니다. 주석의 경로는 각 환경의 **기존 설치 경로**가 필요할 때만 지정합니다.
+
+```powershell
+$env:NARANHI_TEST_URL = 'http://127.0.0.1:8000'
+$env:NARANHI_TEST_ARTIFACTS = '.p5-artifacts/browser'
+# $env:NARANHI_PLAYWRIGHT_MODULE = '<기존 Playwright 모듈 설치 경로>'
+# $env:NARANHI_CHROME_PATH = '<기존 Chrome 실행 파일 경로>'
+node tests/browser_p5.cjs
+```
+
+실제 API 응답, Leaflet 경로선, OSM 배경지도와 오류 화면을 확인했으며 배포 서비스의 가용성은 이 로컬 검증 결과에 포함하지 않습니다.
+
+### 계단 조건 API 사례 · Stairs Preference
+
+같은 출발·도착 테스트 노드에서 `profile.stairs`를 바꿨을 때 반환된 **맞춤 추천 경로**를 비교했습니다.
+
+| API 조건 | `distanceM` | `stairsCount` |
+|---|---:|---:|
+| 계단 허용 (`allowed`) | 71.6m | 확인된 계단 1구간 |
+| 계단 차단 (`blocked`) | 109.8m | 확인된 계단 0구간 |
+
+이는 저장된 보행 네트워크로 계산한 API 검증 사례이며 실제 거리 실측이나 무장애 경로 인증 결과가 아닙니다. 두 응답의 경사 확인율은 0%였습니다.
+
+### 브라우저 기대값 갱신 · UI Regression Check
+
+[`dfb174a`](https://github.com/miinjudy/Hackathon-team8/commit/dfb174a)의 `Simplify slope comparison wording` 변경에서 `.slope-caution`의 화면 렌더링이 제거됐고, P11 최종 통합에서도 유지됐습니다. 경사 데이터 확인 비율·90m DEM 추정·미확인 구간 안내는 경로 비교의 데이터 안내 요소로 계속 제공됩니다.
+
+브라우저 테스트는 제거된 요소를 요구하는 대신 실제 데이터 안내의 표시 여부, 제목·확인 비율·DEM 설명·미확인 항목, 글자 크기·행간·가로 넘침을 검증하도록 갱신했습니다. 기존 경사 선호와 비교 문구 검증도 유지했으며 검사를 삭제하거나 건너뛰어 통과시킨 결과가 아닙니다.
+
+### 추가 검증에서 남은 이슈 · Open Issues
+
+- **모바일 쉼터 마커:** 너비 390px·줌 15에서 일부 마커가 겹쳐 두 번째 마커 클릭이 다른 마커에 가로막혔습니다. 후보 4개의 이름·좌표와 API 응답의 일치 및 첫 팝업은 확인했으나, 모든 팝업과 줌·키보드 접근은 검증하지 못했습니다.
+- **모의 GPS 갱신:** 실제 사용자 위치 대신 고정된 시연 좌표를 사용했습니다. 자동 추적이 시작되지 않는 것과 시작 버튼 후 첫 위치 표시는 확인했으나, 두 번째 모의 위치 반영은 15초 대기 후 timeout이 발생했습니다. 서비스 처리와 Chrome 모의 센서 전달 중 원인은 확정하지 못했습니다. 재중심·추적 중지와 위치의 저장·API 전송 여부에 대한 후속 동적 검증은 완료하지 못했습니다.
+
+위 추가 검사는 기존 Playwright 18개 통과와 구분하며, 미완료 항목을 통과로 집계하지 않았습니다.
+
+## 데이터 한계 · Data Limits
+
+현재 그래프는 노드 1,030개·방향별 간선 2,956개이며, 80개 간선에 경사 추정값이 있습니다. 경사 확인율 0%는 평지라는 뜻이 아니며, 확인된 계단 0개도 무장애·보행 안전을 보장하지 않습니다. 실제 횡단 횟수·단차 등 미확인 데이터가 존재합니다.
+
+담당자는 [국토정보플랫폼](https://map.ngii.go.kr/ms/map/NlipMap.do)에서 **2025년 성동 37705**를 선택해 공개 DEM `37705.img`를 받았다고 확인했습니다. 알려진 규격은 90m × 90m, EPSG:5179, 252 × 315픽셀입니다. [공식 상품](https://www.data.go.kr/data/15059920/fileData.do)의 IMG·무료·이용허락범위 제한 없음 표시는 독립 확인했으며, 당시 선택 상태·취득 파일과의 대응은 팀 확인 사실로 구분합니다.
+
+꽃동네어린이공원 `lat/lng`는 OSM GeoJSON에서 Shapely `representative_point()`로 얻은 놀이터 대표 좌표입니다. 네이버지도 거리뷰를 육안 확인해 수동 기록한 벤치·그네 정보 및 별도 `streetview_lat/lng`와 구분합니다. 거리뷰 원본 이미지의 삽입이나 자동·대량 수집이 아니며 명시적 재이용 허락은 확인하지 못했습니다. 이 확인 범위를 고지하고 기존 데이터·API는 유지합니다.
+
+[전체 노드](nodes.json)·[전체 간선](edges.json)은 엔진의 정적 입력이며 [경사 인덱스](../app/static/data/known-slope-segments.json)는 화면용 파생 자료입니다. 이 OSM 기반 데이터베이스 범위는 ODbL 1.0에 따라 제공하며 서비스 소스코드 전체의 라이선스와 구분합니다. 기준 버전 `7d934a6`의 전체 JSON 다운로드 주소를 [DATA_NOTICE.md](DATA_NOTICE.md)에 명시했고, 2026-12-01 익명 HTTPS 200 응답과 해당 Git 객체 일치를 확인했습니다. 향후 데이터 변경 시 제공 버전도 함께 갱신해야 합니다.
+
+[Data Sources & Licenses](../docs/DATA_SOURCES.md)에 출처별 확인 수준, 이미지 6장의 공개 유지 범위와 **필요할 경우 선택할 관찰값 교체·후보 제외 방안**을 기록했습니다. 이 방안은 현재 공개 유지를 위한 의무적 삭제·개발 작업이 아닙니다. 필수 필드나 후보 수만 임의로 삭제하면 휴식 후보 API 전체가 503이 될 수 있습니다. JSON·서비스·테스트·이미지와 기존 검증 결과·미완료 항목은 그대로 유지했습니다.

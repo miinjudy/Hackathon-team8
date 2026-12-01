@@ -151,6 +151,8 @@ activemq-data/
 
 # Environments
 .env
+.env.*
+!.env.example
 .envrc
 .venv
 env/
@@ -221,3 +223,11 @@ __marimo__/
 
 # Local P5 browser verification output
 .p5-artifacts/
+
+# Node dependencies and browser-test artifacts
+node_modules/
+playwright-report/
+test-results/
+blob-report/
+playwright/.auth/
+*.har

@@ -159,19 +159,28 @@ async function assertReadableCard(card, route) {
   assert.equal(await box.locator('.slope-preference').count(), selectedGentle ? 1 : 0);
   if (selectedGentle) {
     assert.equal(await box.locator('.slope-preference').innerText(), '급경사 회피 선호를 반영했어요.');
-    if (route.gradeCoveragePercent < 100 || route.maxSlopePercent === null || route.ascentM === null) {
-      assert.equal(await box.locator('.slope-caution').innerText(), '실제로 더 완만한지는 확인되지 않았어요.');
-    }
   } else {
-    assert.equal(await box.locator('.slope-caution').count(), 0);
     assert.ok(!actualKeys.includes('gentleSlope'));
   }
+  // dfb174a removed the standalone slope sentence; uncertainty remains in data guidance.
+  assert.equal(await box.locator('.slope-caution').count(), 0, 'final UI uses data guidance for slope uncertainty');
 
-  const dataText = await box.locator('.explanation-uncertainties').innerText();
+  const dataGuidance = box.locator('.explanation-uncertainties');
+  assert.equal(await dataGuidance.count(), 1);
+  assert.equal(await dataGuidance.isVisible(), true, 'uncertainty guidance stays visible on result and detail');
+  assert.equal(await dataGuidance.locator('h4').innerText(), '데이터 안내');
+  const dataNotes = await dataGuidance.locator('li').allTextContents();
+  const dataText = await dataGuidance.innerText();
   const percentageValues = [...dataText.matchAll(/(\d+(?:\.\d+)?)%/g)].map(match => Number(match[1]));
   assert.deepEqual(percentageValues, [route.gradeCoveragePercent], 'data guidance uses this route coverage only');
-  assert.ok(dataText.includes('90m DEM'));
-  if (route.gradeCoveragePercent < 100) assert.ok(/미확인|확인되지 않은/.test(dataText));
+  assert.ok(dataNotes.includes('경사 정보는 90m DEM 기반 추정치예요.'), 'slope estimates are not presented as measurements');
+  assert.equal(dataNotes.includes('확인되지 않은 구간이 있어요.'), route.gradeCoveragePercent < 100,
+    'incomplete coverage has an explicit unknown-segment notice');
+  const missingMetrics = [['ascentM', '누적 상승'], ['maxSlopePercent', '최대 경사'], ['crosswalkCount', '횡단 횟수']]
+    .filter(([field]) => route[field] === null).map(([, label]) => label);
+  assert.deepEqual(dataNotes.filter(text => text.endsWith(' 정보는 미확인이에요.')),
+    missingMetrics.length ? [missingMetrics.join('·') + ' 정보는 미확인이에요.'] : [],
+    'all missing route metrics are named instead of being treated as zero');
 
   const layout = await card.evaluate(element => {
     const find = selector => element.querySelector(selector);
@@ -181,8 +190,7 @@ async function assertReadableCard(card, route) {
     const slope = find('.explanation-slope'), keywords = find('.explanation-conditions');
     const data = find('.explanation-uncertainties'), preview = find('.route-preview-link');
     const previewSvg = preview?.querySelector('svg'), caption = preview?.querySelector('.preview-caption');
-    const caution = find('.slope-caution'), preference = find('.slope-preference');
-    const cautionStyle = caution ? getComputedStyle(caution) : null;
+    const dataStyle = getComputedStyle(data);
     const chips = [...element.querySelectorAll('.condition-keyword')];
     const rows = [];
     for (const chip of chips) {
@@ -213,14 +221,9 @@ async function assertReadableCard(card, route) {
       factSize: parseFloat(getComputedStyle(facts.querySelector('li')).fontSize),
       headingLeft: find('.route-card-header .route-heading').getBoundingClientRect().left,
       badgeLeft: find('.route-type-badge').getBoundingClientRect().left,
-      cautionStyle: cautionStyle ? {
-        background: cautionStyle.backgroundColor, color: cautionStyle.color,
-        padding: ['paddingTop', 'paddingRight', 'paddingBottom', 'paddingLeft'].map(key => parseFloat(cautionStyle[key])),
-        radius: ['borderTopLeftRadius', 'borderTopRightRadius', 'borderBottomLeftRadius', 'borderBottomRightRadius']
-          .map(key => parseFloat(cautionStyle[key])),
-        fontSize: parseFloat(cautionStyle.fontSize),
-        preferenceSize: parseFloat(getComputedStyle(preference).fontSize),
-      } : null,
+      dataFontSize: parseFloat(dataStyle.fontSize),
+      dataLineHeight: parseFloat(dataStyle.lineHeight),
+      dataOverflow: data.scrollWidth > data.clientWidth + 1,
     };
   });
   for (const name of ['headerDistance', 'headerPreviewDistance', 'previewCaptionOrder', 'previewBounds', 'captionBounds',
@@ -228,14 +231,9 @@ async function assertReadableCard(card, route) {
     assert.equal(layout[name], true, 'readable information order: ' + name);
   assert.equal(layout.previewCount, layout.isResult ? 1 : 0, 'result has one preview link, detail has none');
   assert.equal(layout.previewSvgCount, layout.isResult ? 1 : 0, 'one existing SVG per result preview');
-  if (layout.cautionStyle) {
-    assert.ok(['rgba(0, 0, 0, 0)', 'transparent'].includes(layout.cautionStyle.background), 'slope note has no colored background');
-    assert.deepEqual(layout.cautionStyle.padding, [0, 0, 0, 0], 'slope note is plain supporting text without box padding');
-    assert.deepEqual(layout.cautionStyle.radius, [0, 0, 0, 0], 'slope note has no box corners');
-    assert.equal(layout.cautionStyle.color, 'rgb(82, 97, 88)', 'slope note uses the calm gray text color');
-    assert.equal(layout.cautionStyle.fontSize, 15, 'slope note remains readable at 15px');
-    assert.ok(layout.cautionStyle.fontSize < layout.cautionStyle.preferenceSize, 'slope note is smaller than its preference statement');
-  }
+  assert.ok(layout.dataFontSize >= 15, 'replacement data guidance remains readable');
+  assert.ok(layout.dataLineHeight >= layout.dataFontSize * 1.5, 'data guidance has readable line spacing');
+  assert.equal(layout.dataOverflow, false, 'data guidance fits the card width');
   assert.equal(layout.cardOverflow, false);
   assert.equal(layout.keywordsOverflow, false);
   assert.ok(layout.chipRows.every(count => count <= 2), 'mobile badges contain at most two keywords per row');
